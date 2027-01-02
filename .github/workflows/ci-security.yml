@@ -1,0 +1,32 @@
+name: CI & Container Security Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build generator image & verify non-root UID
+        run: |
+          docker build -t cloud-monitoring-generator:ci ./generator
+          USER_ID=$(docker run --rm --entrypoint id cloud-monitoring-generator:ci -u)
+          echo "Container UID: $USER_ID"
+          test "$USER_ID" -ne 0
+
+      - name: Validate Prometheus alert rules
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/prometheus:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            docker.io/prom/prometheus@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 \
+            test rules /etc/prometheus/tests/alerts.test.yml

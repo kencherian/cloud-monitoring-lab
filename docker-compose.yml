@@ -4,22 +4,31 @@ name: cah-demo-monitoring
 
 services:
   generator:
-    # python:3.12.11-slim, created 2025-08-08, verified to exist 2026-10-16
-    image: docker.io/library/python:3.12.11-slim
-    command: ["python", "-u", "/app/generator.py"]
+    # python:3.12.11-slim pinned by immutable digest
+    build:
+      context: ./generator
+      dockerfile: Dockerfile
     user: "65534:65534"
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       DEMO_SILENT_SITE: ${DEMO_SILENT_SITE:-}
       DEMO_SILENT_FILE: /state/silent
     volumes:
-      - ./generator/generator.py:/app/generator.py:ro
       - ./state:/state:ro
     restart: unless-stopped
 
   prometheus:
-    # prom/prometheus v3.5.0, created 2025-07-14, verified to exist 2026-10-16
-    image: docker.io/prom/prometheus:v3.5.0
+    # prom/prometheus v3.5.0 pinned by immutable digest
+    image: docker.io/prom/prometheus@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    user: "65534:65534"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -37,13 +46,17 @@ services:
     restart: unless-stopped
 
   grafana:
-    # grafana/grafana 12.1.0, created 2025-07-18, verified to exist 2026-10-16
-    image: docker.io/grafana/grafana:12.1.0
+    # grafana/grafana 12.1.0 pinned by immutable digest
+    image: docker.io/grafana/grafana@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f
+    user: "472:0"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:${DEMO_GRAFANA_PORT:-3300}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      # Required: read from the environment or from the untracked .env file.
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD, see env.example}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
